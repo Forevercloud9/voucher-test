@@ -101,7 +101,7 @@
     <div class="empty hidden" id="empty">まだ履歴はありません</div>
   </div>
   <p class="note">
-    テスト用QRでは、1日目のQRは7月3日、2日目のQRは7月4日として表示されます。「画面上の日時」はその表示上の日時です（例：07/03 10:15:22）。<br>
+    1日目のQRは7月3日、2日目のQRは7月4日として表示されます。「画面上の日時」はその表示上の日時です（例：07/03 10:15:22）。<br>
     履歴は最新500件まで残ります。シークレットモードや別のブラウザでは、別の記録になります。
   </p>
 </div>
@@ -123,7 +123,7 @@
   const LOG_KEY = 'voucher_v2_log';
   const LOG_MAX = 500;
   const TYPE_LABEL = { entry: '入場', redeem: '消込', reset: 'リセット' };
-  const SOURCE_LABEL = { 'title-tap': 'タイトル5回タップ', 'test-button': 'テストパネル', dashboard: 'ダッシュボード' };
+  const SOURCE_LABEL = { 'title-tap': 'タイトル5回タップ', 'test-button': '画面のボタン', dashboard: 'ダッシュボード' };
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, '0');
@@ -176,7 +176,7 @@
         (r ? '<div class="st used">使用済み</div><div class="meta">消込 ' + esc(r.usedAt || '不明') + '</div>'
            : '<div class="st unused">未使用</div><div class="meta">&nbsp;</div>') +
         '<div class="meta">入場 ' + (lastEntry ? esc(lastEntry.label || fmtReal(lastEntry.at)) : '記録なし') + '</div>' +
-        '<a href="voucher.html?day=' + id + '&test=1">' + d.label + ' の画面を開く ›</a>' +
+        '<a href="voucher.html?day=' + id + '">' + d.label + ' の画面を開く ›</a>' +
         '</div>';
     }).join('');
 
@@ -199,7 +199,7 @@
       return '<tr><td class="num">' + esc(fmtReal(e.at)) + '</td>' +
         '<td><span class="tag ' + esc(e.type) + '">' + esc(TYPE_LABEL[e.type] || e.type) + '</span></td>' +
         '<td>' + target + '</td>' +
-        '<td class="num">' + esc(e.label || (e.sim ? fmtJp(e.sim) : '—')) + (e.sim ? ' <small>(テスト)</small>' : '') + '</td></tr>';
+        '<td class="num">' + esc(e.label || (e.sim ? fmtJp(e.sim) : '—')) + '</td></tr>';
     }).join('');
     $('empty').classList.toggle('hidden', rows.length > 0);
     $('empty').style.display = rows.length ? 'none' : 'block';
@@ -219,13 +219,13 @@
   });
   $('btnResetAll').addEventListener('click', function () {
     if (!confirm('使用記録と履歴をすべて消去します。\n元に戻せません。よろしいですか？')) return;
-    resetUsage(); del(LOG_KEY); del(TEST_DATE_KEY);  // 旧版のテスト日付も消す
+    resetUsage(); del(LOG_KEY); del(TEST_DATE_KEY);  // 旧版で使っていた日付設定も消す
     render(); toast('すべて消去しました');
   });
   $('btnReload').addEventListener('click', function () { render(); toast('更新しました'); });
   $('btnCsv').addEventListener('click', function () {
     const log = readLog();
-    const head = ['実際の日時', '操作', '対象', '画面上の日時', 'テスト日付', '操作元'];
+    const head = ['実際の日時', '操作', '対象', '画面上の日時', '固定した日付', '操作元'];
     const lines = [head].concat(log.map((e) => [
       fmtReal(e.at), TYPE_LABEL[e.type] || e.type, e.day ? (EVENT_DAYS[e.day] || {}).label || e.day : '全体',
       e.label || '', e.sim || '', SOURCE_LABEL[e.source] || ''

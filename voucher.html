@@ -175,6 +175,11 @@
   const VOUCHER_IMAGE = 'images/voucher.svg';
   const VOUCHER_IMAGE_ALT = '富士山';
 
+  // ===== 日付の扱い =====
+  // true  … 1日目のQRは7月3日、2日目のQRは7月4日として、いつ開いても使える（事前の確認用）
+  // false … スマホの実際の日付で判定する（本番はこちらにする）
+  const FIX_DATE_TO_EVENT_DAY = true;
+
   const STORAGE_PREFIX = 'voucher_v2_day';      // voucher_v2_day1 / voucher_v2_day2
   const LOG_KEY = 'voucher_v2_log';             // 履歴（ダッシュボードで表示）
   const ENTRY_PREFIX = 'voucher_v2_entry_day';  // 入場を記録した日付（同じ日に二重記録しない）
@@ -185,7 +190,6 @@
   // ===== URLパラメータ =====
   const params = new URLSearchParams(location.search);
   const dayId = params.get('day');
-  const testMode = params.get('test') === '1';
   const day = Object.prototype.hasOwnProperty.call(EVENT_DAYS, dayId) ? EVENT_DAYS[dayId] : null;
 
   const $ = (id) => document.getElementById(id);
@@ -233,7 +237,7 @@
     const real = new Date();
     log.push(Object.assign({
       at: real.toISOString(),          // 実際の日時
-      sim: getTestDate() || null,      // テストで固定していた日付（なければ null）
+      sim: fixedDate() || null,        // 開催日に固定していた時はその日付
       day: dayKey || null,             // '1' / '2' / null
       type: type                       // entry / redeem / reset
     }, extra || {}));
@@ -256,15 +260,14 @@
   function ymdOf(date) {
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
   }
-  // テストモード（URLに &test=1）の時は、そのQRの開催日に日付を固定する
-  // 例：1日目のQR → いつ開いても 2027年7月3日 として表示（時刻は実際のもの）
-  function getTestDate() {
-    return testMode && day ? day.date : null;
+  // FIX_DATE_TO_EVENT_DAY が true の時は、そのQRの開催日に日付を固定する
+  function fixedDate() {
+    return FIX_DATE_TO_EVENT_DAY && day ? day.date : null;
   }
-  // 現在時刻（テストモードの時は、日付だけ開催日に差し替えて時刻は実際のもの）
+  // 現在時刻（日付を固定する時は、日付だけ開催日に差し替えて時刻は実際のもの）
   function now() {
     const real = new Date();
-    const t = parseYmd(getTestDate());
+    const t = parseYmd(fixedDate());
     if (!t) return real;
     return new Date(t.y, t.m - 1, t.d, real.getHours(), real.getMinutes(), real.getSeconds());
   }
@@ -328,7 +331,7 @@
     if (key === lastPhase) return;   // 状態が変わった時だけ描き直す（0時をまたいだ時も含む）
     lastPhase = key;
 
-    // 入場の記録（対象日に初めて開いた時だけ。テスト日付ごとに1回）
+    // 入場の記録（対象日に初めて開いた時だけ。日付ごとに1回）
     if (phase === 'today') {
       const stamp = ymdOf(n);
       if (storeGet(ENTRY_PREFIX + dayId) !== stamp) {
@@ -441,7 +444,7 @@
   slider.addEventListener('touchmove', function (e) { if (dragging) e.preventDefault(); }, { passive: false });
   window.addEventListener('resize', function () { if (!dragging) resetKnob(false); });
 
-  // ===== テスト用リセット（タイトルを3秒以内に5回タップ） =====
+  // ===== 隠しリセット（タイトルを3秒以内に5回タップ。画面には何も表示しない） =====
   let taps = [];
   $('title').addEventListener('click', function () {
     const t = Date.now();
@@ -449,7 +452,7 @@
     taps.push(t);
     if (taps.length >= RESET_TAPS) {
       taps = [];
-      if (window.confirm('使用済みの記録をすべて消去します（テスト用）。よろしいですか？')) {
+      if (window.confirm('使用済みの記録をすべて消去します。よろしいですか？')) {
         resetUsage('title-tap');
         lastPhase = null;
         render();
