@@ -9,6 +9,7 @@
   var cfg = window.VOUCHER_CONFIG || {};
   var API = String(cfg.apiBase || '').replace(/\/+$/, '');
   var OUTBOX = 'voucher_v2_outbox', DEVICE = 'voucher_v2_device', EPOCH = 'voucher_v2_epoch', KEY = 'voucher_v2_key';
+  var DRESET = 'voucher_v2_device_reset';   // 管理者がこの端末だけをリセットした回数
   var MAX_OUTBOX = 300, BATCH = 50, POLL_MS = 30000;
 
   function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -66,20 +67,26 @@
     finally { sending = false; }
   }
 
-  // 管理者リセットの確認。リセットされていたら onReset() を呼ぶ
+  // 管理者リセット（全端末／この端末だけ）の確認。リセットされていたら onReset() を呼ぶ
   var onResetCb = null;
   async function checkEpoch() {
     if (!API) return;
     var key = get(KEY);
     if (!key) return;
     try {
-      var r = await fetch(API + '/api/epoch', { mode: 'cors', cache: 'no-store', headers: { Authorization: 'Bearer ' + key } });
+      var r = await fetch(API + '/api/epoch?device=' + encodeURIComponent(deviceId()), { mode: 'cors', cache: 'no-store', headers: { Authorization: 'Bearer ' + key } });
       if (!r.ok) return;
-      var server = (await r.json()).epoch;
+      var res = await r.json();
+      var server = res.epoch, dserver = typeof res.deviceReset === 'number' ? res.deviceReset : 0;
       if (typeof server !== 'number') return;
       var mine = localEpoch();
+      var dmine = parseInt(get(DRESET), 10);
+      if (isNaN(dmine)) dmine = 0;   // まだ一度も確認していない端末は0回として比べる（前の版の端末も漏れなく反映）
       set(EPOCH, String(server));
-      if (mine !== null && server > mine && onResetCb) onResetCb(server);
+      set(DRESET, String(dserver));
+      var allReset = mine !== null && server > mine;
+      var devReset = dserver > dmine;
+      if ((allReset || devReset) && onResetCb) onResetCb(server);
     } catch (e) {}
   }
 
