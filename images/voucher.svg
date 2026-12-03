@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400" role="img" aria-label="富士山">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#e0f2fe"/>
+    </linearGradient>
+    <linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b5ba9"/>
+      <stop offset="1" stop-color="#1e3a6e"/>
+    </linearGradient>
+    <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#60a5fa"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="400" fill="url(#sky)"/>
+  <circle cx="660" cy="80" r="38" fill="#fde68a"/>
+  <g fill="#fff" opacity=".9">
+    <ellipse cx="150" cy="80" rx="70" ry="18"/>
+    <ellipse cx="200" cy="66" rx="46" ry="18"/>
+    <ellipse cx="540" cy="130" rx="60" ry="14"/>
+  </g>
+  <!-- 遠くの山 -->
+  <path d="M0 300 L120 240 L230 290 L330 250 L420 300 L560 245 L680 285 L800 250 L800 320 L0 320 Z" fill="#93c5fd" opacity=".7"/>
+  <!-- 富士山 -->
+  <path d="M90 320 L340 110 Q400 90 460 110 L710 320 Z" fill="url(#mtn)"/>
+  <!-- 雪 -->
+  <path d="M340 110 Q400 90 460 110 L530 170 L500 162 L478 185 L452 160 L425 190 L400 165 L372 192 L350 160 L322 182 L298 160 L270 170 Z" fill="#fff"/>
+  <!-- 湖 -->
+  <rect y="320" width="800" height="80" fill="url(#lake)"/>
+  <path d="M200 320 L340 380 Q400 390 460 380 L600 320 Z" fill="#1e3a6e" opacity=".35"/>
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6">
+    <line x1="120" y1="345" x2="190" y2="345"/>
+    <line x1="560" y1="360" x2="650" y2="360"/>
+    <line x1="330" y1="390" x2="380" y2="390"/>
+  </g>
+</svg>

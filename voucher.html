@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>スペシャルクーポン</title>
+<script src="gate.js"></script>
+<style>
+  :root {
+    --bg1: #1e3a8a; --bg2: #3b82f6; --accent: #93c5fd; --ink: #0f172a;
+  }
+  body.day2 { --bg1: #9a3412; --bg2: #f97316; --accent: #fed7aa; }
+  body.inactive { --bg1: #334155; --bg2: #64748b; --accent: #cbd5e1; }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN",
+                 "Noto Sans JP", "Yu Gothic", sans-serif;
+    background: linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+    color: #fff;
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap { width: 100%; max-width: 420px; }
+
+  header { text-align: center; margin: 8px 0 16px; }
+  .day-label {
+    display: inline-block; font-weight: 800; letter-spacing: .15em; font-size: 14px;
+    background: rgba(255,255,255,.18); padding: 4px 14px; border-radius: 999px;
+  }
+  h1 {
+    margin: 10px 0 0; font-size: 28px; line-height: 1.3; font-weight: 900;
+    user-select: none; -webkit-user-select: none; cursor: default;
+  }
+  .event-date { margin-top: 4px; font-size: 14px; opacity: .85; }
+
+  .card {
+    background: #fff; color: var(--ink); border-radius: 20px;
+    padding: 24px 20px; box-shadow: 0 12px 32px rgba(0,0,0,.25); text-align: center;
+  }
+
+  .card { overflow: hidden; }
+  .hero {
+    display: block; width: calc(100% + 40px); margin: -24px -20px 16px;
+    aspect-ratio: 2 / 1; object-fit: cover; background: #e2e8f0;
+  }
+  .card.is-used .hero { filter: grayscale(1); opacity: .6; }
+
+  .mark {
+    font-size: 64px; line-height: 1; color: var(--bg2); display: inline-block;
+    animation: spin 4s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .mark { animation-duration: 12s; } }
+
+  .clock {
+    font-variant-numeric: tabular-nums; font-size: 30px; font-weight: 800; margin: 12px 0 2px;
+    letter-spacing: .03em;
+  }
+  .clock-date { font-size: 14px; color: #475569; font-variant-numeric: tabular-nums; }
+
+  .entry {
+    margin: 16px auto 0; display: inline-flex; align-items: center; gap: 8px;
+    background: #16a34a; color: #fff; font-weight: 800; font-size: 20px;
+    padding: 8px 20px; border-radius: 999px;
+  }
+  .entry::before { content: "✓"; font-size: 20px; }
+
+  .status { font-size: 26px; font-weight: 900; margin: 18px 0 6px; }
+  .status.used { color: #dc2626; }
+  .status.wait, .status.expired { color: #475569; }
+  .note { font-size: 14px; color: #475569; line-height: 1.6; margin: 4px 0 0; }
+  .used-at {
+    margin-top: 10px; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums;
+    color: #dc2626;
+  }
+
+  .coupon-body {
+    margin-top: 16px; padding: 14px; border: 2px dashed var(--bg2); border-radius: 14px;
+  }
+  .coupon-body .title { font-size: 20px; font-weight: 900; }
+  .coupon-body .desc { font-size: 14px; color: #475569; margin-top: 4px; }
+  .card.is-used .coupon-body { opacity: .4; filter: grayscale(1); }
+
+  /* ---- slider ---- */
+  .slider {
+    position: relative; margin: 22px 0 4px; height: 64px; border-radius: 999px;
+    background: #e2e8f0; overflow: hidden; user-select: none; -webkit-user-select: none;
+    touch-action: none;
+  }
+  .slider .fill {
+    position: absolute; inset: 0 auto 0 0; width: 64px; background: var(--accent);
+  }
+  .slider .hint {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; color: #334155; font-size: 16px; padding-left: 56px; pointer-events: none;
+  }
+  .slider .knob {
+    position: absolute; top: 4px; left: 4px; width: 56px; height: 56px; border-radius: 50%;
+    background: var(--bg2); color: #fff; font-size: 26px; font-weight: 900;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); cursor: grab; touch-action: none;
+  }
+  .slider.dragging .knob { cursor: grabbing; }
+  .slider.anim .knob, .slider.anim .fill { transition: transform .25s ease, width .25s ease; }
+  .staff-note { font-size: 12px; color: #64748b; margin-top: 6px; }
+
+  .warn {
+    margin-top: 14px; background: #fef3c7; color: #92400e; border-radius: 10px;
+    padding: 8px 10px; font-size: 13px; text-align: left;
+  }
+  .hidden { display: none !important; }
+
+  /* ---- test panel ---- */
+  .test-panel {
+    margin-top: 18px; background: rgba(0,0,0,.35); border-radius: 14px; padding: 12px;
+    font-size: 13px;
+  }
+  .test-panel .tp-title { font-weight: 800; margin-bottom: 8px; }
+  .test-panel .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .test-panel button {
+    font: inherit; font-weight: 700; padding: 10px 4px; border-radius: 8px; border: 0;
+    background: #fff; color: #0f172a;
+  }
+  .test-panel button.on { background: #facc15; }
+  .test-panel .tp-now { margin-top: 8px; opacity: .9; }
+  .test-panel .tp-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+  .test-panel .tp-tools button, .test-panel .tp-tools a {
+    font: inherit; font-weight: 700; padding: 10px 4px; border-radius: 8px; border: 0; text-align: center;
+    text-decoration: none; background: #fee2e2; color: #991b1b;
+  }
+  .test-panel .tp-tools a { background: #e0e7ff; color: #3730a3; }
+  footer { margin-top: 14px; text-align: center; font-size: 11px; opacity: .7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <span class="day-label" id="dayLabel">DAY -</span>
+    <h1 id="title">スペシャルクーポン</h1>
+    <div class="event-date" id="eventDate"></div>
+  </header>
+
+  <main class="card" id="card">
+    <img class="hero hidden" id="hero" alt="">
+    <div class="mark" id="mark" aria-hidden="true">★</div>
+    <div class="clock" id="clock">--:--:--</div>
+    <div class="clock-date" id="clockDate"></div>
+
+    <div class="entry hidden" id="entry">入場済み</div>
+
+    <div class="status" id="status"></div>
+    <p class="note" id="note"></p>
+    <div class="used-at hidden" id="usedAt"></div>
+
+    <div class="coupon-body" id="couponBody">
+      <div class="title">ドリンク1杯無料</div>
+      <div class="desc">（テスト用の仮の文言です）</div>
+    </div>
+
+    <div id="sliderBox" class="hidden">
+      <div class="slider" id="slider" role="slider" aria-label="スライドして使用済みにする"
+           aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+        <div class="fill" id="fill"></div>
+        <div class="hint">スライドして使用</div>
+        <div class="knob" id="knob">›</div>
+      </div>
+      <div class="staff-note">※スタッフが操作します。1日1回限り有効です</div>
+    </div>
+
+    <div class="warn hidden" id="warn"></div>
+  </main>
+
+  <section class="test-panel hidden" id="testPanel" aria-label="テストモード">
+    <div class="tp-title">テストモード（日付の切り替え）</div>
+    <div class="btns" id="testBtns"></div>
+    <div class="tp-now" id="testNow"></div>
+    <div class="tp-tools">
+      <button type="button" id="btnReset">使用記録をリセット</button>
+      <a href="dashboard.html" id="lnkDash">履歴ダッシュボード</a>
+    </div>
+  </section>
+
+  <footer>この画面は1台のスマホの中だけで記録しています</footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  if (!window.VoucherGate || !window.VoucherGate.ok) return;   // 鍵がない時は何もしない（gate.js が入力画面を出す）
+
+  // ===== 設定：開催日を変える時はここを書き換える =====
+  const EVENT_DAYS = {
+    '1': { date: '2027-07-03', label: 'DAY 1', mark: '★', theme: 'day1' },
+    '2': { date: '2027-07-04', label: 'DAY 2', mark: '●', theme: 'day2' }
+  };
+  // ===== バウチャーの上に出す画像（差し替える時はここを変える。空文字 '' で非表示） =====
+  // 日ごとに変えたい時は EVENT_DAYS の各日に image: 'images/xxx.jpg' を足すと、そちらが優先されます
+  const VOUCHER_IMAGE = 'images/voucher.svg';
+  const VOUCHER_IMAGE_ALT = '富士山';
+
+  const STORAGE_PREFIX = 'voucher_v2_day';      // voucher_v2_day1 / voucher_v2_day2
+  const TEST_DATE_KEY = 'voucher_v2_testdate';  // テストモードの日付
+  const LOG_KEY = 'voucher_v2_log';             // 履歴（ダッシュボードで表示）
+  const ENTRY_PREFIX = 'voucher_v2_entry_day';  // 入場を記録した日付（同じ日に二重記録しない）
+  const LOG_MAX = 500;
+  const SLIDE_DONE_RATIO = 0.9;                 // 90%以上スライドで消込
+  const RESET_TAPS = 5, RESET_WINDOW_MS = 3000;
+
+  // ===== URLパラメータ =====
+  const params = new URLSearchParams(location.search);
+  const dayId = params.get('day');
+  const testMode = params.get('test') === '1';
+  const day = Object.prototype.hasOwnProperty.call(EVENT_DAYS, dayId) ? EVENT_DAYS[dayId] : null;
+
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, '0');
+
+  // ===== 安全な保存（壊れたデータ・保存不可でも止まらない） =====
+  const memoryStore = {};
+  let storageOk = true;
+  function storeGet(key) {
+    try {
+      const v = localStorage.getItem(key);
+      return v === null ? (key in memoryStore ? memoryStore[key] : null) : v;
+    } catch (e) {
+      storageOk = false;
+      return key in memoryStore ? memoryStore[key] : null;
+    }
+  }
+  function storeSet(key, value) {
+    memoryStore[key] = value;
+    try { localStorage.setItem(key, value); return true; }
+    catch (e) { storageOk = false; return false; }
+  }
+  function storeRemove(key) {
+    delete memoryStore[key];
+    try { localStorage.removeItem(key); } catch (e) { storageOk = false; }
+  }
+  function loadRecord(id) {
+    const raw = storeGet(STORAGE_PREFIX + id);
+    if (!raw) return null;
+    try {
+      const rec = JSON.parse(raw);
+      if (rec && rec.used === true && typeof rec.usedAt === 'string') return rec;
+    } catch (e) { /* 壊れたデータ */ }
+    // 壊れていたら「使用済み」扱いにする（不正に再利用されないよう安全側に倒す）
+    return { used: true, usedAt: null, broken: true };
+  }
+
+  // ===== 履歴 =====
+  function readLog() {
+    try { const a = JSON.parse(storeGet(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+    catch (e) { return []; }
+  }
+  function logEvent(type, dayKey, extra) {
+    const log = readLog();
+    const real = new Date();
+    log.push(Object.assign({
+      at: real.toISOString(),          // 実際の日時
+      sim: getTestDate() || null,      // テストで選んでいた日付（なければ null）
+      day: dayKey || null,             // '1' / '2' / null
+      type: type                       // entry / redeem / reset
+    }, extra || {}));
+    while (log.length > LOG_MAX) log.shift();
+    storeSet(LOG_KEY, JSON.stringify(log));
+  }
+  function resetUsage(source) {
+    Object.keys(EVENT_DAYS).forEach((id) => {
+      storeRemove(STORAGE_PREFIX + id);
+      storeRemove(ENTRY_PREFIX + id);
+    });
+    logEvent('reset', null, { source: source });
+  }
+
+  // ===== 日付 =====
+  function parseYmd(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? { y: +m[1], m: +m[2], d: +m[3] } : null;
+  }
+  function ymdOf(date) {
+    return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
+  }
+  function getTestDate() {
+    if (!testMode) return null;
+    const v = storeGet(TEST_DATE_KEY);
+    return parseYmd(v) ? v : null;
+  }
+  // 現在時刻（テストモードで日付を指定した時は、日付だけ差し替えて時刻は実際のもの）
+  function now() {
+    const real = new Date();
+    const t = parseYmd(getTestDate());
+    if (!t) return real;
+    return new Date(t.y, t.m - 1, t.d, real.getHours(), real.getMinutes(), real.getSeconds());
+  }
+  function fmtStamp(d) {
+    return pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' +
+           pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+  function fmtJpDate(ymd) {
+    const p = parseYmd(ymd);
+    const d = new Date(p.y, p.m - 1, p.d);
+    return p.y + '年' + p.m + '月' + p.d + '日（' + WEEK[d.getDay()] + '）';
+  }
+
+  // ===== 無効なQR =====
+  if (!day) {
+    document.body.classList.add('inactive');
+    $('dayLabel').textContent = 'ERROR';
+    $('mark').textContent = '!';
+    $('mark').style.animation = 'none';
+    $('status').textContent = '無効なQRコードです';
+    $('status').className = 'status expired';
+    $('note').textContent = 'スタッフにお声がけください。';
+    $('couponBody').classList.add('hidden');
+    $('clock').classList.add('hidden');
+    return;
+  }
+
+  // 画像（読み込めない時は枠ごと隠す）
+  const heroSrc = day.image || VOUCHER_IMAGE;
+  if (heroSrc) {
+    const hero = $('hero');
+    hero.alt = day.imageAlt || VOUCHER_IMAGE_ALT;
+    hero.addEventListener('load', () => hero.classList.remove('hidden'));
+    hero.addEventListener('error', () => hero.classList.add('hidden'));
+    hero.src = heroSrc;
+  }
+
+  document.body.classList.add(day.theme);
+  $('dayLabel').textContent = day.label;
+  $('mark').textContent = day.mark;
+  $('eventDate').textContent = fmtJpDate(day.date) + ' 限り有効';
+  document.title = 'スペシャルクーポン ' + day.label;
+
+  // ===== 表示 =====
+  let lastPhase = null;
+  function phaseOf(today) {
+    if (today < day.date) return 'before';
+    if (today > day.date) return 'after';
+    return 'today';
+  }
+
+  function render() {
+    const n = now();
+    $('clock').textContent = pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds());
+    $('clockDate').textContent = fmtJpDate(ymdOf(n));
+
+    const phase = phaseOf(ymdOf(n));
+    const rec = loadRecord(dayId);
+    const key = phase + '|' + (rec ? 'used' : 'unused') + '|' + storageOk;
+    if (key === lastPhase) return;   // 状態が変わった時だけ描き直す（0時をまたいだ時も含む）
+    lastPhase = key;
+
+    // 入場の記録（対象日に初めて開いた時だけ。テスト日付ごとに1回）
+    if (phase === 'today') {
+      const stamp = ymdOf(n);
+      if (storeGet(ENTRY_PREFIX + dayId) !== stamp) {
+        storeSet(ENTRY_PREFIX + dayId, stamp);
+        logEvent('entry', dayId, { label: fmtStamp(n) });
+      }
+    }
+
+    const card = $('card');
+    const status = $('status');
+    card.classList.toggle('is-used', !!rec);
+    document.body.classList.toggle('inactive', phase !== 'today');
+    $('entry').classList.toggle('hidden', phase !== 'today');
+    $('usedAt').classList.add('hidden');
+    $('sliderBox').classList.add('hidden');
+    $('note').textContent = '';
+
+    if (phase === 'before') {
+      status.textContent = '利用開始前';
+      status.className = 'status wait';
+      $('note').textContent = fmtJpDate(day.date) + 'からご利用いただけます。';
+    } else if (phase === 'after') {
+      status.textContent = '有効期限切れ';
+      status.className = 'status expired';
+      $('note').textContent = 'このクーポンの有効期限は ' + fmtJpDate(day.date) + ' でした。';
+    } else if (rec) {
+      status.textContent = '使用済み';
+      status.className = 'status used';
+      $('note').textContent = 'このクーポンは本日すでに使用されています。';
+      $('usedAt').textContent = rec.usedAt ? '消込日時 ' + rec.usedAt : '消込日時 不明';
+      $('usedAt').classList.remove('hidden');
+    } else {
+      status.textContent = 'ご利用いただけます';
+      status.className = 'status';
+      $('note').textContent = 'スタッフに画面をお見せください。';
+      $('sliderBox').classList.remove('hidden');
+      resetKnob(false);
+    }
+
+    const warn = $('warn');
+    if (!storageOk) {
+      warn.textContent = 'このブラウザでは記録を保存できません（プライベートモードなど）。画面を閉じると記録が消えます。';
+      warn.classList.remove('hidden');
+    } else {
+      warn.classList.add('hidden');
+    }
+    renderTestPanel();
+  }
+
+  // ===== 消込 =====
+  function redeem() {
+    const n = now();
+    if (phaseOf(ymdOf(n)) !== 'today' || loadRecord(dayId)) { lastPhase = null; render(); return; }
+    storeSet(STORAGE_PREFIX + dayId, JSON.stringify({ used: true, usedAt: fmtStamp(n), ts: n.getTime() }));
+    logEvent('redeem', dayId, { label: fmtStamp(n) });
+    if (navigator.vibrate) { try { navigator.vibrate(80); } catch (e) {} }
+    lastPhase = null;
+    render();
+  }
+
+  // ===== スライダー（Pointer Events：iPhone・Android共通） =====
+  const slider = $('slider'), knob = $('knob'), fill = $('fill');
+  let dragging = false, startX = 0, offset = 0, pointerId = null;
+
+  function maxOffset() { return slider.clientWidth - knob.offsetWidth - 8; }
+  function setOffset(x) {
+    offset = Math.max(0, Math.min(maxOffset(), x));
+    knob.style.transform = 'translateX(' + offset + 'px)';
+    fill.style.width = (offset + 64) + 'px';
+    slider.setAttribute('aria-valuenow', String(Math.round(offset / Math.max(1, maxOffset()) * 100)));
+  }
+  function resetKnob(animate) {
+    slider.classList.toggle('anim', !!animate);
+    setOffset(0);
+  }
+
+  knob.addEventListener('pointerdown', function (e) {
+    if (e.button !== undefined && e.button !== 0) return;
+    dragging = true;
+    pointerId = e.pointerId;
+    startX = e.clientX - offset;
+    slider.classList.remove('anim');
+    slider.classList.add('dragging');
+    try { knob.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+  knob.addEventListener('pointermove', function (e) {
+    if (!dragging || e.pointerId !== pointerId) return;
+    setOffset(e.clientX - startX);
+    e.preventDefault();
+  });
+  function endDrag(e) {
+    if (!dragging || (e && e.pointerId !== pointerId)) return;
+    dragging = false;
+    slider.classList.remove('dragging');
+    if (offset >= maxOffset() * SLIDE_DONE_RATIO) {
+      setOffset(maxOffset());
+      redeem();
+    } else {
+      resetKnob(true);
+    }
+  }
+  knob.addEventListener('pointerup', endDrag);
+  knob.addEventListener('pointercancel', function (e) {
+    if (!dragging || e.pointerId !== pointerId) return;
+    dragging = false;
+    slider.classList.remove('dragging');
+    resetKnob(true);
+  });
+  // iOS Safari の古い版でスクロールに奪われないように
+  slider.addEventListener('touchmove', function (e) { if (dragging) e.preventDefault(); }, { passive: false });
+  window.addEventListener('resize', function () { if (!dragging) resetKnob(false); });
+
+  // ===== テスト用リセット（タイトルを3秒以内に5回タップ） =====
+  let taps = [];
+  $('title').addEventListener('click', function () {
+    const t = Date.now();
+    taps = taps.filter((x) => t - x < RESET_WINDOW_MS);
+    taps.push(t);
+    if (taps.length >= RESET_TAPS) {
+      taps = [];
+      if (window.confirm('使用済みの記録をすべて消去します（テスト用）。よろしいですか？')) {
+        resetUsage('title-tap');
+        lastPhase = null;
+        render();
+        window.alert('リセットしました');
+      }
+    }
+  });
+
+  // ===== テストモード（URLに &test=1） =====
+  function addDays(ymd, delta) {
+    const p = parseYmd(ymd);
+    return ymdOf(new Date(p.y, p.m - 1, p.d + delta));
+  }
+  function buildTestPanel() {
+    if (!testMode) return;
+    const ids = Object.keys(EVENT_DAYS);
+    const first = EVENT_DAYS[ids[0]].date, last = EVENT_DAYS[ids[ids.length - 1]].date;
+    const md = (ymd) => { const p = parseYmd(ymd); return p.m + '/' + p.d; };
+    const items = [{ v: addDays(first, -1), t: md(addDays(first, -1)) + '（前日）' }];
+    ids.forEach((id, i) => items.push({ v: EVENT_DAYS[id].date, t: md(EVENT_DAYS[id].date) + '（' + (i + 1) + '日目）' }));
+    items.push({ v: addDays(last, 1), t: md(addDays(last, 1)) + '（翌日）' });
+    items.push({ v: '', t: '実際の日付' });
+
+    const box = $('testBtns');
+    items.forEach(function (it) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = it.t;
+      b.dataset.v = it.v;
+      b.addEventListener('click', function () {
+        if (it.v) storeSet(TEST_DATE_KEY, it.v); else storeRemove(TEST_DATE_KEY);
+        lastPhase = null;
+        render();
+      });
+      box.appendChild(b);
+    });
+    $('btnReset').addEventListener('click', function () {
+      if (!window.confirm('1日目・2日目の使用記録をリセットします（履歴は残ります）。よろしいですか？')) return;
+      resetUsage('test-button');
+      lastPhase = null;
+      render();
+    });
+    $('lnkDash').href = 'dashboard.html' + (dayId ? '?from=' + encodeURIComponent(dayId) : '');
+    $('testPanel').classList.remove('hidden');
+  }
+  function renderTestPanel() {
+    if (!testMode) return;
+    const cur = getTestDate() || '';
+    Array.prototype.forEach.call($('testBtns').children, function (b) {
+      b.classList.toggle('on', b.dataset.v === cur);
+    });
+    $('testNow').textContent = cur ? '表示中の日付：' + fmtJpDate(cur) + '（テスト）' : '表示中の日付：実際の日付';
+  }
+
+  // 別タブで記録が変わった時も反映
+  window.addEventListener('storage', function () { lastPhase = null; render(); });
+  // 画面に戻った時（スリープ復帰など）すぐ更新
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+
+  buildTestPanel();
+  render();
+  setInterval(render, 1000);  // 時計の更新と、0時を過ぎた時の切り替え
+})();
+</script>
+</body>
+</html>

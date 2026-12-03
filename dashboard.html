@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>バウチャー履歴</title>
+<script src="gate.js"></script>
+<style>
+  :root { --ink: #0f172a; --sub: #475569; --line: #e2e8f0; --day1: #1e3a8a; --day2: #c2410c; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f1f5f9; color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom));
+  }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 4px 0 2px; }
+  .lead { font-size: 13px; color: var(--sub); margin: 0 0 16px; line-height: 1.6; }
+  h2 { font-size: 15px; margin: 22px 0 8px; color: var(--sub); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 420px) { .cards { grid-template-columns: 1fr; } }
+  .card { background: #fff; border-radius: 14px; padding: 14px; border-top: 6px solid var(--c); }
+  .card .lbl { font-weight: 900; color: var(--c); }
+  .card .date { font-size: 13px; color: var(--sub); }
+  .card .st { font-size: 20px; font-weight: 900; margin-top: 8px; }
+  .card .st.used { color: #dc2626; }
+  .card .st.unused { color: #16a34a; }
+  .card .meta { font-size: 13px; color: var(--sub); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card a { display: inline-block; margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--c); }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: #fff; border-radius: 12px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .stat span { font-size: 12px; color: var(--sub); }
+  .tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    font: inherit; font-weight: 700; font-size: 14px; padding: 12px 8px; border-radius: 10px; border: 0;
+    background: #fff; color: var(--ink); box-shadow: 0 1px 0 var(--line) inset, 0 0 0 1px var(--line) inset;
+  }
+  button:disabled { opacity: .4; }
+  button.danger { background: #fee2e2; color: #991b1b; box-shadow: none; }
+  button.warn { background: #fef3c7; color: #92400e; box-shadow: none; }
+  .testdate { background: #fff; border-radius: 12px; padding: 12px; font-size: 14px; display: flex;
+              align-items: center; justify-content: space-between; gap: 8px; }
+  .testdate button { padding: 8px 12px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .filters button { padding: 6px 12px; font-size: 13px; border-radius: 999px; }
+  .filters button.on { background: var(--ink); color: #fff; box-shadow: none; }
+  .table { background: #fff; border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  th { background: #f8fafc; color: var(--sub); font-weight: 700; font-size: 12px; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 12px; }
+  .tag.entry { background: #dcfce7; color: #166534; }
+  .tag.redeem { background: #fee2e2; color: #991b1b; }
+  .tag.reset { background: #e0e7ff; color: #3730a3; }
+  .d1 { color: var(--day1); font-weight: 800; } .d2 { color: var(--day2); font-weight: 800; }
+  .empty { padding: 24px; text-align: center; color: var(--sub); font-size: 14px; }
+  .note { font-size: 12px; color: var(--sub); margin-top: 10px; line-height: 1.6; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink);
+           color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0;
+           transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>バウチャー履歴ダッシュボード</h1>
+  <p class="lead">この端末（このブラウザ）での入場・消込・リセットの記録です。<br>
+    記録は端末ごとに別々なので、確認したいスマホでこのページを開いてください。</p>
+
+  <h2>この端末の状態</h2>
+  <div class="cards" id="cards"></div>
+
+  <h2>集計（履歴から）</h2>
+  <div class="stats">
+    <div class="stat"><b id="sEntry">0</b><span>入場</span></div>
+    <div class="stat"><b id="sRedeem">0</b><span>消込</span></div>
+    <div class="stat"><b id="sReset">0</b><span>リセット</span></div>
+    <div class="stat"><b id="sTotal">0</b><span>全件</span></div>
+  </div>
+
+  <h2>テスト用の日付</h2>
+  <div class="testdate">
+    <span id="testDate">—</span>
+    <button type="button" id="btnClearDate">実際の日付に戻す</button>
+  </div>
+
+  <h2>リセット</h2>
+  <div class="tools">
+    <button type="button" class="warn" id="btnResetUsage">使用記録をリセット<br><small>（履歴は残す）</small></button>
+    <button type="button" class="danger" id="btnResetAll">履歴も含めて全消去</button>
+    <button type="button" id="btnCsv">履歴をCSVで保存</button>
+    <button type="button" id="btnReload">最新の状態に更新</button>
+  </div>
+
+  <h2>履歴（新しい順）</h2>
+  <div class="filters" id="filters">
+    <button type="button" data-f="all" class="on">すべて</button>
+    <button type="button" data-f="1">1日目</button>
+    <button type="button" data-f="2">2日目</button>
+    <button type="button" data-f="redeem">消込のみ</button>
+  </div>
+  <div class="table">
+    <table>
+      <thead><tr><th>実際の日時</th><th>操作</th><th>対象</th><th>画面上の日時</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="empty hidden" id="empty">まだ履歴はありません</div>
+  </div>
+  <p class="note">
+    「画面上の日時」は、テストモードで日付を切り替えていた時の表示上の日時です（例：07/03 10:15:22）。<br>
+    履歴は最新500件まで残ります。シークレットモードや別のブラウザでは、別の記録になります。
+  </p>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  if (!window.VoucherGate || !window.VoucherGate.ok) return;
+
+  // voucher.html と同じ設定
+  const EVENT_DAYS = {
+    '1': { date: '2027-07-03', label: 'DAY 1', mark: '★', color: 'var(--day1)' },
+    '2': { date: '2027-07-04', label: 'DAY 2', mark: '●', color: 'var(--day2)' }
+  };
+  const STORAGE_PREFIX = 'voucher_v2_day';
+  const ENTRY_PREFIX = 'voucher_v2_entry_day';
+  const TEST_DATE_KEY = 'voucher_v2_testdate';
+  const LOG_KEY = 'voucher_v2_log';
+  const LOG_MAX = 500;
+  const TYPE_LABEL = { entry: '入場', redeem: '消込', reset: 'リセット' };
+  const SOURCE_LABEL = { 'title-tap': 'タイトル5回タップ', 'test-button': 'テストパネル', dashboard: 'ダッシュボード' };
+
+  const $ = (id) => document.getElementById(id);
+  const pad = (n) => String(n).padStart(2, '0');
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function set(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  function readLog() {
+    try { const a = JSON.parse(get(LOG_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+  }
+  function writeLog(log) {
+    while (log.length > LOG_MAX) log.shift();
+    set(LOG_KEY, JSON.stringify(log));
+  }
+  function record(id) {
+    const raw = get(STORAGE_PREFIX + id);
+    if (!raw) return null;
+    try { const r = JSON.parse(raw); if (r && r.used) return r; } catch (e) {}
+    return { used: true, usedAt: null, broken: true };
+  }
+  function fmtReal(iso) {
+    const d = new Date(iso);
+    if (isNaN(d)) return '—';
+    return d.getFullYear() + '/' + pad(d.getMonth() + 1) + '/' + pad(d.getDate()) + ' ' +
+      pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  function fmtJp(ymd) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+    if (!m) return ymd || '';
+    const d = new Date(+m[1], +m[2] - 1, +m[3]);
+    return (+m[1]) + '年' + (+m[2]) + '月' + (+m[3]) + '日（' + '日月火水木金土'[d.getDay()] + '）';
+  }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  let filter = 'all';
+
+  function render() {
+    // 状態カード
+    const log = readLog();
+    $('cards').innerHTML = Object.keys(EVENT_DAYS).map(function (id) {
+      const d = EVENT_DAYS[id], r = record(id);
+      const lastEntry = log.slice().reverse().find((e) => e.type === 'entry' && e.day === id);
+      return '<div class="card" style="--c:' + d.color + '">' +
+        '<div class="lbl">' + d.mark + ' ' + d.label + '</div>' +
+        '<div class="date">' + fmtJp(d.date) + '</div>' +
+        (r ? '<div class="st used">使用済み</div><div class="meta">消込 ' + esc(r.usedAt || '不明') + '</div>'
+           : '<div class="st unused">未使用</div><div class="meta">&nbsp;</div>') +
+        '<div class="meta">入場 ' + (lastEntry ? esc(lastEntry.label || fmtReal(lastEntry.at)) : '記録なし') + '</div>' +
+        '<a href="voucher.html?day=' + id + '&test=1">' + d.label + ' の画面を開く ›</a>' +
+        '</div>';
+    }).join('');
+
+    // 集計
+    const count = (t) => log.filter((e) => e.type === t).length;
+    $('sEntry').textContent = count('entry');
+    $('sRedeem').textContent = count('redeem');
+    $('sReset').textContent = count('reset');
+    $('sTotal').textContent = log.length;
+
+    // テスト日付
+    const td = get(TEST_DATE_KEY);
+    $('testDate').textContent = td ? fmtJp(td) + '（テスト中）' : '実際の日付を使用中';
+    $('btnClearDate').disabled = !td;
+
+    // 履歴
+    const rows = log.slice().reverse().filter(function (e) {
+      if (filter === 'all') return true;
+      if (filter === 'redeem') return e.type === 'redeem';
+      return e.day === filter;
+    });
+    $('rows').innerHTML = rows.map(function (e) {
+      const target = e.day ? '<span class="d' + esc(e.day) + '">' + esc((EVENT_DAYS[e.day] || {}).label || e.day) + '</span>'
+                           : (SOURCE_LABEL[e.source] ? esc(SOURCE_LABEL[e.source]) : '全体');
+      return '<tr><td class="num">' + esc(fmtReal(e.at)) + '</td>' +
+        '<td><span class="tag ' + esc(e.type) + '">' + esc(TYPE_LABEL[e.type] || e.type) + '</span></td>' +
+        '<td>' + target + '</td>' +
+        '<td class="num">' + esc(e.label || (e.sim ? fmtJp(e.sim) : '—')) + (e.sim ? ' <small>(テスト)</small>' : '') + '</td></tr>';
+    }).join('');
+    $('empty').classList.toggle('hidden', rows.length > 0);
+    $('empty').style.display = rows.length ? 'none' : 'block';
+  }
+
+  function resetUsage() {
+    Object.keys(EVENT_DAYS).forEach((id) => { del(STORAGE_PREFIX + id); del(ENTRY_PREFIX + id); });
+  }
+
+  $('btnResetUsage').addEventListener('click', function () {
+    if (!confirm('1日目・2日目の使用記録をリセットします。\n履歴は残ります。よろしいですか？')) return;
+    resetUsage();
+    const log = readLog();
+    log.push({ at: new Date().toISOString(), sim: get(TEST_DATE_KEY), day: null, type: 'reset', source: 'dashboard' });
+    writeLog(log);
+    render(); toast('使用記録をリセットしました');
+  });
+  $('btnResetAll').addEventListener('click', function () {
+    if (!confirm('使用記録と履歴をすべて消去します。\n元に戻せません。よろしいですか？')) return;
+    resetUsage(); del(LOG_KEY); del(TEST_DATE_KEY);
+    render(); toast('すべて消去しました');
+  });
+  $('btnClearDate').addEventListener('click', function () {
+    del(TEST_DATE_KEY); render(); toast('実際の日付に戻しました');
+  });
+  $('btnReload').addEventListener('click', function () { render(); toast('更新しました'); });
+  $('btnCsv').addEventListener('click', function () {
+    const log = readLog();
+    const head = ['実際の日時', '操作', '対象', '画面上の日時', 'テスト日付', '操作元'];
+    const lines = [head].concat(log.map((e) => [
+      fmtReal(e.at), TYPE_LABEL[e.type] || e.type, e.day ? (EVENT_DAYS[e.day] || {}).label || e.day : '全体',
+      e.label || '', e.sim || '', SOURCE_LABEL[e.source] || ''
+    ])).map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(','));
+    const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    const n = new Date();
+    a.href = URL.createObjectURL(blob);
+    a.download = 'voucher_history_' + n.getFullYear() + pad(n.getMonth() + 1) + pad(n.getDate()) + '_' + pad(n.getHours()) + pad(n.getMinutes()) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $('filters').addEventListener('click', function (ev) {
+    const b = ev.target.closest('button'); if (!b) return;
+    filter = b.dataset.f;
+    Array.prototype.forEach.call(this.children, (x) => x.classList.toggle('on', x === b));
+    render();
+  });
+
+  window.addEventListener('storage', render);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
+  render();
+})();
+</script>
+</body>
+</html>
