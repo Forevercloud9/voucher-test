@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>スペシャルクーポン</title>
 <script src="gate.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <style>
   :root {
     --bg1: #1e3a8a; --bg2: #3b82f6; --accent: #93c5fd; --ink: #0f172a;
@@ -243,6 +245,9 @@
     }, extra || {}));
     while (log.length > LOG_MAX) log.shift();
     storeSet(LOG_KEY, JSON.stringify(log));
+    // サーバー（管理者ダッシュボード）にも送る
+    const last = log[log.length - 1];
+    if (window.VoucherSync) window.VoucherSync.enqueue(last);
   }
   function resetUsage(source) {
     Object.keys(EVENT_DAYS).forEach((id) => {
@@ -467,7 +472,16 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
 
   render();
-  setInterval(render, 1000);  // 時計の更新と、0時を過ぎた時の切り替え
+  setInterval(render, 1000);
+
+  // 管理者が「全端末の使用記録をリセット」したら、この端末の記録も消す
+  if (window.VoucherSync) {
+    window.VoucherSync.start(function () {
+      resetUsage('admin-remote');
+      lastPhase = null;
+      render();
+    });
+  }  // 時計の更新と、0時を過ぎた時の切り替え
 })();
 </script>
 </body>

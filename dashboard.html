@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <title>バウチャー履歴</title>
 <script src="gate.js"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <style>
   :root { --ink: #0f172a; --sub: #475569; --line: #e2e8f0; --day1: #1e3a8a; --day2: #c2410c; }
   * { box-sizing: border-box; }
@@ -123,7 +125,7 @@
   const LOG_KEY = 'voucher_v2_log';
   const LOG_MAX = 500;
   const TYPE_LABEL = { entry: '入場', redeem: '消込', reset: 'リセット' };
-  const SOURCE_LABEL = { 'title-tap': 'タイトル5回タップ', 'test-button': '画面のボタン', dashboard: 'ダッシュボード' };
+  const SOURCE_LABEL = { 'title-tap': 'タイトル5回タップ', 'test-button': '画面のボタン', dashboard: 'ダッシュボード', 'admin-remote': '管理者リセット' };
 
   const $ = (id) => document.getElementById(id);
   const pad = (n) => String(n).padStart(2, '0');
@@ -213,8 +215,10 @@
     if (!confirm('1日目・2日目の使用記録をリセットします。\n履歴は残ります。よろしいですか？')) return;
     resetUsage();
     const log = readLog();
-    log.push({ at: new Date().toISOString(), sim: null, day: null, type: 'reset', source: 'dashboard' });
+    const ev = { at: new Date().toISOString(), sim: null, day: null, type: 'reset', source: 'dashboard' };
+    log.push(ev);
     writeLog(log);
+    if (window.VoucherSync) window.VoucherSync.enqueue(ev);
     render(); toast('使用記録をリセットしました');
   });
   $('btnResetAll').addEventListener('click', function () {
@@ -246,6 +250,15 @@
   });
 
   window.addEventListener('storage', render);
+  if (window.VoucherSync) {
+    window.VoucherSync.start(function () {
+      resetUsage();
+      const log = readLog();
+      const ev = { at: new Date().toISOString(), sim: null, day: null, type: 'reset', source: 'admin-remote' };
+      log.push(ev); writeLog(log); window.VoucherSync.enqueue(ev);
+      render(); toast('管理者が使用記録をリセットしました');
+    });
+  }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
   render();
 })();

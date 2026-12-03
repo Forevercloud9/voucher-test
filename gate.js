@@ -9,6 +9,7 @@
   'use strict';
   var ACCESS_HASH = '9280f1d6539a0340c6a404b76521470754b99f53d3042d3481aa356232002028';
   var STORE_KEY = 'voucher_v2_access';
+  var PLAIN_KEY = 'voucher_v2_key';   // サーバーへ履歴を送る時に使う
 
   function sha256(ascii) {
     function rr(v, a) { return (v >>> a) | (v << (32 - a)); }
@@ -54,7 +55,12 @@
     return result;
   }
   function check(key) { return !!key && sha256(String(key).trim()) === ACCESS_HASH; }
-  function remember() { try { localStorage.setItem(STORE_KEY, ACCESS_HASH); } catch (e) {} }
+  function remember(key) {
+    try {
+      localStorage.setItem(STORE_KEY, ACCESS_HASH);
+      if (key) localStorage.setItem(PLAIN_KEY, String(key).trim());
+    } catch (e) {}
+  }
 
   window.VoucherGate = { sha256: sha256 };
 
@@ -66,7 +72,7 @@
   if (m) {
     var key = '';
     try { key = decodeURIComponent(m[1]); } catch (e) {}
-    if (check(key)) { ok = true; remember(); }
+    if (check(key)) { ok = true; remember(key); }
     // 画面共有やスクリーンショットでキーが漏れないよう、URLから消す
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
@@ -93,7 +99,8 @@
       'background:#1e3a8a;color:#fff">開く</button></form>';
     document.getElementById('gateForm').addEventListener('submit', function (ev) {
       ev.preventDefault();
-      if (check(document.getElementById('gateKey').value)) { remember(); location.reload(); }
+      var typed = document.getElementById('gateKey').value;
+      if (check(typed)) { remember(typed); location.reload(); }
       else { document.getElementById('gateErr').textContent = 'パスコードが違います'; }
     });
   });
