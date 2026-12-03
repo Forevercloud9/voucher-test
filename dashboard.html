@@ -40,9 +40,6 @@
   button:disabled { opacity: .4; }
   button.danger { background: #fee2e2; color: #991b1b; box-shadow: none; }
   button.warn { background: #fef3c7; color: #92400e; box-shadow: none; }
-  .testdate { background: #fff; border-radius: 12px; padding: 12px; font-size: 14px; display: flex;
-              align-items: center; justify-content: space-between; gap: 8px; }
-  .testdate button { padding: 8px 12px; }
   .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
   .filters button { padding: 6px 12px; font-size: 13px; border-radius: 999px; }
   .filters button.on { background: var(--ink); color: #fff; box-shadow: none; }
@@ -81,12 +78,6 @@
     <div class="stat"><b id="sTotal">0</b><span>全件</span></div>
   </div>
 
-  <h2>テスト用の日付</h2>
-  <div class="testdate">
-    <span id="testDate">—</span>
-    <button type="button" id="btnClearDate">実際の日付に戻す</button>
-  </div>
-
   <h2>リセット</h2>
   <div class="tools">
     <button type="button" class="warn" id="btnResetUsage">使用記録をリセット<br><small>（履歴は残す）</small></button>
@@ -110,7 +101,7 @@
     <div class="empty hidden" id="empty">まだ履歴はありません</div>
   </div>
   <p class="note">
-    「画面上の日時」は、テストモードで日付を切り替えていた時の表示上の日時です（例：07/03 10:15:22）。<br>
+    テスト用QRでは、1日目のQRは7月3日、2日目のQRは7月4日として表示されます。「画面上の日時」はその表示上の日時です（例：07/03 10:15:22）。<br>
     履歴は最新500件まで残ります。シークレットモードや別のブラウザでは、別の記録になります。
   </p>
 </div>
@@ -196,11 +187,6 @@
     $('sReset').textContent = count('reset');
     $('sTotal').textContent = log.length;
 
-    // テスト日付
-    const td = get(TEST_DATE_KEY);
-    $('testDate').textContent = td ? fmtJp(td) + '（テスト中）' : '実際の日付を使用中';
-    $('btnClearDate').disabled = !td;
-
     // 履歴
     const rows = log.slice().reverse().filter(function (e) {
       if (filter === 'all') return true;
@@ -227,17 +213,14 @@
     if (!confirm('1日目・2日目の使用記録をリセットします。\n履歴は残ります。よろしいですか？')) return;
     resetUsage();
     const log = readLog();
-    log.push({ at: new Date().toISOString(), sim: get(TEST_DATE_KEY), day: null, type: 'reset', source: 'dashboard' });
+    log.push({ at: new Date().toISOString(), sim: null, day: null, type: 'reset', source: 'dashboard' });
     writeLog(log);
     render(); toast('使用記録をリセットしました');
   });
   $('btnResetAll').addEventListener('click', function () {
     if (!confirm('使用記録と履歴をすべて消去します。\n元に戻せません。よろしいですか？')) return;
-    resetUsage(); del(LOG_KEY); del(TEST_DATE_KEY);
+    resetUsage(); del(LOG_KEY); del(TEST_DATE_KEY);  // 旧版のテスト日付も消す
     render(); toast('すべて消去しました');
-  });
-  $('btnClearDate').addEventListener('click', function () {
-    del(TEST_DATE_KEY); render(); toast('実際の日付に戻しました');
   });
   $('btnReload').addEventListener('click', function () { render(); toast('更新しました'); });
   $('btnCsv').addEventListener('click', function () {

@@ -116,25 +116,6 @@
   }
   .hidden { display: none !important; }
 
-  /* ---- test panel ---- */
-  .test-panel {
-    margin-top: 18px; background: rgba(0,0,0,.35); border-radius: 14px; padding: 12px;
-    font-size: 13px;
-  }
-  .test-panel .tp-title { font-weight: 800; margin-bottom: 8px; }
-  .test-panel .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-  .test-panel button {
-    font: inherit; font-weight: 700; padding: 10px 4px; border-radius: 8px; border: 0;
-    background: #fff; color: #0f172a;
-  }
-  .test-panel button.on { background: #facc15; }
-  .test-panel .tp-now { margin-top: 8px; opacity: .9; }
-  .test-panel .tp-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
-  .test-panel .tp-tools button, .test-panel .tp-tools a {
-    font: inherit; font-weight: 700; padding: 10px 4px; border-radius: 8px; border: 0; text-align: center;
-    text-decoration: none; background: #fee2e2; color: #991b1b;
-  }
-  .test-panel .tp-tools a { background: #e0e7ff; color: #3730a3; }
   footer { margin-top: 14px; text-align: center; font-size: 11px; opacity: .7; }
 </style>
 </head>
@@ -176,16 +157,6 @@
     <div class="warn hidden" id="warn"></div>
   </main>
 
-  <section class="test-panel hidden" id="testPanel" aria-label="テストモード">
-    <div class="tp-title">テストモード（日付の切り替え）</div>
-    <div class="btns" id="testBtns"></div>
-    <div class="tp-now" id="testNow"></div>
-    <div class="tp-tools">
-      <button type="button" id="btnReset">使用記録をリセット</button>
-      <a href="dashboard.html" id="lnkDash">履歴ダッシュボード</a>
-    </div>
-  </section>
-
   <footer>この画面は1台のスマホの中だけで記録しています</footer>
 </div>
 
@@ -205,7 +176,6 @@
   const VOUCHER_IMAGE_ALT = '富士山';
 
   const STORAGE_PREFIX = 'voucher_v2_day';      // voucher_v2_day1 / voucher_v2_day2
-  const TEST_DATE_KEY = 'voucher_v2_testdate';  // テストモードの日付
   const LOG_KEY = 'voucher_v2_log';             // 履歴（ダッシュボードで表示）
   const ENTRY_PREFIX = 'voucher_v2_entry_day';  // 入場を記録した日付（同じ日に二重記録しない）
   const LOG_MAX = 500;
@@ -263,7 +233,7 @@
     const real = new Date();
     log.push(Object.assign({
       at: real.toISOString(),          // 実際の日時
-      sim: getTestDate() || null,      // テストで選んでいた日付（なければ null）
+      sim: getTestDate() || null,      // テストで固定していた日付（なければ null）
       day: dayKey || null,             // '1' / '2' / null
       type: type                       // entry / redeem / reset
     }, extra || {}));
@@ -286,12 +256,12 @@
   function ymdOf(date) {
     return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
   }
+  // テストモード（URLに &test=1）の時は、そのQRの開催日に日付を固定する
+  // 例：1日目のQR → いつ開いても 2027年7月3日 として表示（時刻は実際のもの）
   function getTestDate() {
-    if (!testMode) return null;
-    const v = storeGet(TEST_DATE_KEY);
-    return parseYmd(v) ? v : null;
+    return testMode && day ? day.date : null;
   }
-  // 現在時刻（テストモードで日付を指定した時は、日付だけ差し替えて時刻は実際のもの）
+  // 現在時刻（テストモードの時は、日付だけ開催日に差し替えて時刻は実際のもの）
   function now() {
     const real = new Date();
     const t = parseYmd(getTestDate());
@@ -405,7 +375,6 @@
     } else {
       warn.classList.add('hidden');
     }
-    renderTestPanel();
   }
 
   // ===== 消込 =====
@@ -489,58 +458,11 @@
     }
   });
 
-  // ===== テストモード（URLに &test=1） =====
-  function addDays(ymd, delta) {
-    const p = parseYmd(ymd);
-    return ymdOf(new Date(p.y, p.m - 1, p.d + delta));
-  }
-  function buildTestPanel() {
-    if (!testMode) return;
-    const ids = Object.keys(EVENT_DAYS);
-    const first = EVENT_DAYS[ids[0]].date, last = EVENT_DAYS[ids[ids.length - 1]].date;
-    const md = (ymd) => { const p = parseYmd(ymd); return p.m + '/' + p.d; };
-    const items = [{ v: addDays(first, -1), t: md(addDays(first, -1)) + '（前日）' }];
-    ids.forEach((id, i) => items.push({ v: EVENT_DAYS[id].date, t: md(EVENT_DAYS[id].date) + '（' + (i + 1) + '日目）' }));
-    items.push({ v: addDays(last, 1), t: md(addDays(last, 1)) + '（翌日）' });
-    items.push({ v: '', t: '実際の日付' });
-
-    const box = $('testBtns');
-    items.forEach(function (it) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = it.t;
-      b.dataset.v = it.v;
-      b.addEventListener('click', function () {
-        if (it.v) storeSet(TEST_DATE_KEY, it.v); else storeRemove(TEST_DATE_KEY);
-        lastPhase = null;
-        render();
-      });
-      box.appendChild(b);
-    });
-    $('btnReset').addEventListener('click', function () {
-      if (!window.confirm('1日目・2日目の使用記録をリセットします（履歴は残ります）。よろしいですか？')) return;
-      resetUsage('test-button');
-      lastPhase = null;
-      render();
-    });
-    $('lnkDash').href = 'dashboard.html' + (dayId ? '?from=' + encodeURIComponent(dayId) : '');
-    $('testPanel').classList.remove('hidden');
-  }
-  function renderTestPanel() {
-    if (!testMode) return;
-    const cur = getTestDate() || '';
-    Array.prototype.forEach.call($('testBtns').children, function (b) {
-      b.classList.toggle('on', b.dataset.v === cur);
-    });
-    $('testNow').textContent = cur ? '表示中の日付：' + fmtJpDate(cur) + '（テスト）' : '表示中の日付：実際の日付';
-  }
-
   // 別タブで記録が変わった時も反映
   window.addEventListener('storage', function () { lastPhase = null; render(); });
   // 画面に戻った時（スリープ復帰など）すぐ更新
   document.addEventListener('visibilitychange', function () { if (!document.hidden) render(); });
 
-  buildTestPanel();
   render();
   setInterval(render, 1000);  // 時計の更新と、0時を過ぎた時の切り替え
 })();
